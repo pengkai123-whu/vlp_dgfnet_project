@@ -1,6 +1,6 @@
 # VLP-DGFNet
 
-Reference implementation of the two-stage visible-light positioning pipeline described in the ESWA manuscript. The ranging network predicts eight anchor distances and their observation-dependent uncertainties from dual-channel CWT features. A dynamic graph positioning model then uses anchor coordinates, predicted distances, and uncertainties to estimate the receiver's horizontal coordinates.
+Reference implementation of the two-stage visible-light positioning pipeline described. The ranging network predicts eight anchor distances and their observation-dependent uncertainties from dual-channel CWT features. A dynamic graph positioning model then uses anchor coordinates, predicted distances, and uncertainties to estimate the receiver's coordinates.
 
 ## Project files
 
@@ -9,34 +9,6 @@ Reference implementation of the two-stage visible-light positioning pipeline des
 - `run.py`: trains the ranging and positioning models, selects checkpoints using validation trajectories, and evaluates the test trajectories.
 - `vlp_dgfnet/data.py`: loads processed trajectory files and checks their tensor shapes.
 - `vlp_dgfnet/models.py`: ranging and dynamic graph positioning network definitions.
-
-## Data placement
-
-Place the research data in the following layout relative to this project directory. The default paths in `config.json` and `preprocess.py` use this layout; command-line path options can point to another location.
-
-```text
-visible_light/
-├── data/                                  # Place the data files here
-│   ├── raw/
-│   │   ├── train_data/                    # Place TrainData1.pth ... TrainData9.pth here
-│   │   └── data_with_position/
-│   │       └── Traindata/                 # Place Traindata1.txt ... Traindata9.txt here
-│   └── processed/
-│       └── cwt_data_dual_with_pos/        # Place processed TrainData1.pth ... TrainData9.pth here
-└── vlp_dgfnet_project/                    # This project
-```
-
-Raw `TrainData{i}.pth` files must contain `signals` with shape `[N, 5, 1000]` and `d_true` with shape `[N, 8]`. The five stored CEEMDAN components are used to reconstruct the waveform and form the IMF1-removed branch. The matching text file must have one row per observation; columns 1033 and 1034 (one-based indexing) provide horizontal receiver coordinates in meters. Alternatively, a raw `.pth` file may include `positions` with shape `[N, 2]`, in which case `preprocess.py` reads positions directly from that tensor.
-
-Processed files consumed by `run.py` must contain:
-
-| Key | Shape | Meaning |
-| --- | --- | --- |
-| `cwt_images` | `[N, 2, 64, 1000]` | Log-magnitude CWT maps for the raw and IMF1-removed waveform streams |
-| `labels` | `[N, 8]` | Anchor-to-receiver distances in meters |
-| `positions` | `[N, 2]` | Horizontal receiver coordinates in meters |
-
-Keep LED ordering consistent across `d_true`/`labels` and `led_coords_m` in `config.json`.
 
 ## Environment
 
