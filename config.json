@@ -1,0 +1,38 @@
+{
+  "data_dir": "../data/processed/cwt_data_dual_with_pos",
+  "train_trajectories": [1, 2, 3, 4, 5, 6, 7],
+  "val_trajectories": [8],
+  "test_trajectories": [9],
+  "seed": 42,
+  "num_anchors": 8,
+  "sampling_hz": 2000,
+  "window_samples": 1000,
+  "carrier_frequencies_hz": [208, 354, 502, 662, 678, 826, 906, 922],
+  "room_dimensions_m": [8.0, 8.0, 2.8],
+  "led_coords_m": [
+    [2.0940, -1.2240, 2.7550], [2.0680, 2.9940, 2.7490],
+    [4.8880, -0.4430, 2.7500], [4.9200, 1.9780, 2.7560],
+    [6.7660, -0.8260, 2.7580], [6.8360, 3.0200, 2.7560],
+    [3.2190, 0.7460, 2.7490], [6.1130, 0.7700, 2.7490]
+  ],
+  "cwt_scales": 64,
+  "wavelet": "cmor1.5-2.0",
+  "ranging": {
+    "epochs": 300,
+    "warmup_epochs": 50,
+    "batch_size": 16,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "gradient_clip_norm": 1.0
+  },
+  "positioning": {
+    "epochs": 150,
+    "batch_size": 16,
+    "learning_rate": 0.002,
+    "hidden_dim": 128,
+    "top_k": 5,
+    "gradient_clip_norm": 1.0,
+    "scheduler_factor": 0.5,
+    "scheduler_patience": 10
+  }
+}
