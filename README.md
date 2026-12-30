@@ -1,6 +1,6 @@
 # VLP-DGFNet
 
-Reference implementation of the two-stage visible-light positioning pipeline described in the ESWA revision. The ranging network predicts eight anchor distances and their observation-dependent uncertainties from a dual-channel CWT representation. A dynamic graph positioning model then uses the anchor coordinates, distances, and uncertainties to estimate the receiver's horizontal coordinates.
+Reference implementation of the two-stage visible-light positioning pipeline. The ranging network predicts eight anchor distances and their observation-dependent uncertainties from a dual-channel CWT representation. A dynamic graph positioning model then uses the anchor coordinates, distances, and uncertainties to estimate the receiver's horizontal coordinates.
 
 ## What is included
 
