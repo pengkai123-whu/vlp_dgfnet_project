@@ -59,4 +59,4 @@ The output directory contains `ranging_best.pt`, `graph_best.pt`, and `metrics.j
 
 ## Scope of reported runtime
 
-The Jetson Nano B01 latency reported in the manuscript was measured on that embedded host. `run.py` is the training/evaluation entry point and does not generate the manuscript's Table 18 device profile. Reproducing that profile requires timing the full preprocessing and inference chain on the same Jetson Nano setup. Runtime and numerical results can vary with hardware, software versions, and device-specific operations.
+Reproducing that profile requires timing the full preprocessing and inference chain on the same Jetson Nano setup. Runtime and numerical results can vary with hardware, software versions, and device-specific operations.
