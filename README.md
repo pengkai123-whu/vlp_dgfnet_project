@@ -20,43 +20,6 @@ python -m pip install -r requirements.txt
 
 For a CUDA-enabled PyTorch installation, follow the installation command for the CUDA version supported by your system at [pytorch.org](https://pytorch.org/get-started/locally/).
 
-## Data layout and schema
-
-The full dataset is not included. To make the data format and preprocessing path testable, the repository includes **only trajectory 1** at `sample_data/TrainData1.pth` (1,602 observations). This is a training trajectory, not a held-out test set, so it is suitable for inspecting the schema and trying preprocessing but not for reproducing the paper's test metrics. The sample file contains only the CEEMDAN components, ground-truth distances, and horizontal positions; unrelated legacy estimates and duplicate text columns are omitted. The other eight trajectories are not included.
-
-For the complete dataset, place the files alongside this project in the layout below:
-
-```text
-visible_light/
-├── data/
-│   ├── raw/
-│   │   ├── train_data/TrainData1.pth ... TrainData9.pth
-│   │   └── data_with_position/Traindata/Traindata1.txt ... Traindata9.txt
-│   └── processed/cwt_data_dual_with_pos/TrainData1.pth ... TrainData9.pth
-└── vlp_dgfnet_project/
-```
-
-Each full-dataset raw `TrainData{i}.pth` file contains:
-
-| Key | Expected shape | Meaning |
-| --- | --- | --- |
-| `signals` | `[N, 5, 1000]` | Five stored CEEMDAN components for each 0.5 s observation |
-| `d_true` | `[N, 8]` | Ground-truth distances to the eight anchors, in meters |
-
-Each corresponding text file has one row per observation. Columns 1033 and 1034 (one-based) contain the horizontal receiver coordinates in meters. The preprocessing script checks that row counts agree before writing features.
-
-The released trajectory-1 sample contains the same `signals` and `d_true` fields plus a `positions` tensor of shape `[N, 2]`. When this field is present, preprocessing reads the position labels directly from the sample file and does not require a separate text file.
-
-Each processed file must contain:
-
-| Key | Expected shape | Meaning |
-| --- | --- | --- |
-| `cwt_images` | `[N, 2, 64, 1000]` | Log-magnitude CWT of the reconstructed waveform and the waveform with IMF1 removed |
-| `labels` | `[N, 8]` | Anchor-to-receiver distances, in meters |
-| `positions` | `[N, 2]` | Horizontal receiver coordinates, in meters |
-
-LED ordering must be identical in the distance labels, the feature-generation pipeline, and `led_coords_m` in `config.json`.
-
 ## Preprocessing
 
 `preprocess.py` starts from the stored five-component CEEMDAN output; it does not acquire waveforms or run CEEMDAN decomposition. For each observation it sums all five stored components for the raw stream, removes component 1 for the complementary stream, applies the Complex Morlet CWT (`cmor1.5-2.0`) with 64 scales, and applies `log(1 + |CWT|)`. The sampling interval is read from `sampling_hz` in the configuration (0.5 ms at 2 kHz).
