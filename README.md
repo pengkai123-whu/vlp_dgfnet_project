@@ -1,44 +1,64 @@
 # VLP-DGFNet
 
-Reference implementation of the two-stage visible-light positioning pipeline. The ranging network predicts eight anchor distances and their observation-dependent uncertainties from a dual-channel CWT representation. A dynamic graph positioning model then uses the anchor coordinates, distances, and uncertainties to estimate the receiver's horizontal coordinates.
+Reference implementation of the two-stage visible-light positioning pipeline described in the ESWA manuscript. The ranging network predicts eight anchor distances and their observation-dependent uncertainties from dual-channel CWT features. A dynamic graph positioning model then uses anchor coordinates, predicted distances, and uncertainties to estimate the receiver's horizontal coordinates.
 
-## What is included
+## Project files
 
-- `preprocess.py`: builds the raw and IMF1-removed CWT channels from the stored CEEMDAN components and aligns the position labels.
-- `run.py`: trains the ranging model and the positioning model in sequence, selects checkpoints using the validation trajectories, and evaluates the held-out test trajectory.
-- `vlp_dgfnet/data.py`: loads precomputed feature files without mixing samples across trajectory files.
-- `vlp_dgfnet/models.py`: ranging network and dynamic graph positioning network.
-- `config.json`: paper-aligned data splits, anchor locations, signal settings, and training hyperparameters.
+- `config.json`: data paths, trajectory splits, anchor coordinates, and model/training settings.
+- `preprocess.py`: constructs dual-channel CWT features from the stored CEEMDAN components and aligns position labels.
+- `run.py`: trains the ranging and positioning models, selects checkpoints using validation trajectories, and evaluates the test trajectories.
+- `vlp_dgfnet/data.py`: loads processed trajectory files and checks their tensor shapes.
+- `vlp_dgfnet/models.py`: ranging and dynamic graph positioning network definitions.
+
+## Data placement
+
+Place the research data in the following layout relative to this project directory. The default paths in `config.json` and `preprocess.py` use this layout; command-line path options can point to another location.
+
+```text
+visible_light/
+├── data/                                  # Place the data files here
+│   ├── raw/
+│   │   ├── train_data/                    # Place TrainData1.pth ... TrainData9.pth here
+│   │   └── data_with_position/
+│   │       └── Traindata/                 # Place Traindata1.txt ... Traindata9.txt here
+│   └── processed/
+│       └── cwt_data_dual_with_pos/        # Place processed TrainData1.pth ... TrainData9.pth here
+└── vlp_dgfnet_project/                    # This project
+```
+
+Raw `TrainData{i}.pth` files must contain `signals` with shape `[N, 5, 1000]` and `d_true` with shape `[N, 8]`. The five stored CEEMDAN components are used to reconstruct the waveform and form the IMF1-removed branch. The matching text file must have one row per observation; columns 1033 and 1034 (one-based indexing) provide horizontal receiver coordinates in meters. Alternatively, a raw `.pth` file may include `positions` with shape `[N, 2]`, in which case `preprocess.py` reads positions directly from that tensor.
+
+Processed files consumed by `run.py` must contain:
+
+| Key | Shape | Meaning |
+| --- | --- | --- |
+| `cwt_images` | `[N, 2, 64, 1000]` | Log-magnitude CWT maps for the raw and IMF1-removed waveform streams |
+| `labels` | `[N, 8]` | Anchor-to-receiver distances in meters |
+| `positions` | `[N, 2]` | Horizontal receiver coordinates in meters |
+
+Keep LED ordering consistent across `d_true`/`labels` and `led_coords_m` in `config.json`.
 
 ## Environment
 
-The manuscript reports training with PyTorch 2.9 and CUDA 12.9 on an NVIDIA RTX 5060 workstation. The listed dependencies also support CPU execution. Install them with:
+The manuscript reports PyTorch 2.9 with CUDA 12.9 on an NVIDIA RTX 5060 workstation. CPU execution is also supported. Install the listed dependencies with:
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
-For a CUDA-enabled PyTorch installation, follow the installation command for the CUDA version supported by your system at [pytorch.org](https://pytorch.org/get-started/locally/).
+For a CUDA-enabled PyTorch build, use the installation command for your system from [pytorch.org](https://pytorch.org/get-started/locally/).
 
 ## Preprocessing
 
-`preprocess.py` starts from the stored five-component CEEMDAN output; it does not acquire waveforms or run CEEMDAN decomposition. For each observation it sums all five stored components for the raw stream, removes component 1 for the complementary stream, applies the Complex Morlet CWT (`cmor1.5-2.0`) with 64 scales, and applies `log(1 + |CWT|)`. The sampling interval is read from `sampling_hz` in the configuration (0.5 ms at 2 kHz).
+The preprocessing script starts from the five stored CEEMDAN components; it does not perform waveform acquisition or CEEMDAN decomposition. It sums all five components for the raw stream, removes component 1 for the complementary stream, applies the Complex Morlet CWT (`cmor1.5-2.0`) with 64 scales, and computes `log(1 + |CWT|)`. The sampling interval is taken from `sampling_hz` in `config.json` (0.5 ms at 2 kHz).
 
-To try preprocessing with the included trajectory-1 sample:
-
-```powershell
-python preprocess.py --trajectory 1 --input-dir sample_data --output-dir outputs/sample_preprocessed
-```
-
-For the full dataset, run one trajectory at a time:
+From the project directory, preprocess a trajectory with:
 
 ```powershell
 python preprocess.py --trajectory 1
 ```
 
-By default, generated files are written to `outputs/preprocessed/`. To generate all nine files, repeat for trajectory IDs 1 through 9. Then set `data_dir` in `config.json` to the generated directory. The default training path already points to the paper's processed data directory, `../data/processed/cwt_data_dual_with_pos`.
-
-Optional path arguments are available:
+Repeat for each trajectory required by the configured split. By default, generated files are written to `outputs/preprocessed/`. To train from those files, set `data_dir` in `config.json` to `outputs/preprocessed` (paths are resolved relative to `config.json`). You can override the input and output paths directly:
 
 ```powershell
 python preprocess.py --trajectory 1 `
@@ -47,32 +67,24 @@ python preprocess.py --trajectory 1 `
   --output-dir outputs\preprocessed
 ```
 
-The script refuses to overwrite an existing trajectory file unless `--overwrite` is supplied.
+Existing output files are not overwritten unless `--overwrite` is supplied.
 
 ## Training and evaluation
 
-From this project directory, run:
+Choose the trajectory IDs for training, validation, and testing in `config.json` using `train_trajectories`, `val_trajectories`, and `test_trajectories`. The lists must be nonempty, use positive integer IDs, and be pairwise disjoint. The packaged configuration uses trajectories 1–7 for training, trajectory 8 for validation, and trajectory 9 for testing, matching the split used for the manuscript's reported results. Changing the split defines a different experiment and will not reproduce those reported metrics.
+
+Run both training stages and test evaluation with:
 
 ```powershell
 python run.py --device auto --output outputs/full
 ```
 
-`auto` uses CUDA when available and otherwise uses the CPU. Users choose the trajectory IDs for each split by editing `train_trajectories`, `val_trajectories`, and `test_trajectories` in `config.json`. The three lists must be nonempty, contain positive integer IDs, and be pairwise disjoint. The loader checks these conditions and reports an error if a requested trajectory file is missing. The configuration shipped here uses trajectories 1–7 for training, 8 for validation, and 9 for testing to match the split used for the paper's reported results. Changing the split defines a different experiment; its metrics should not be presented as reproductions of the paper's reported results.
+`auto` selects CUDA when available and otherwise uses the CPU. With the manuscript configuration, the ranging network trains for 300 epochs: 50 MSE warm-up epochs followed by heteroscedastic Gaussian NLL, using AdamW (learning rate `1e-3`, weight decay `1e-4`, batch size 16). The best post-warm-up checkpoint is selected by validation ranging MAE. The positioning network trains for 150 epochs using Adam (learning rate `2e-3`, batch size 16), ReduceLROnPlateau scheduling, and gradient-norm clipping. Its checkpoint is selected by validation mean position error. Top-K anchor selection uses `K=5`.
 
-With the paper-aligned configuration, the ranging model is trained for 300 epochs, with 50 MSE warm-up epochs followed by heteroscedastic Gaussian NLL, using AdamW (learning rate `1e-3`, weight decay `1e-4`, batch size 16). The best post-warm-up checkpoint is selected by validation ranging MAE. The positioning model is then trained for 150 epochs using Adam (learning rate `2e-3`, batch size 16), ReduceLROnPlateau scheduling, and gradient-norm clipping; its checkpoint is selected by validation mean position error. Top-K anchor selection uses `K=5`.
+During training, the ranging network applies feature-domain Gaussian perturbations and amplitude scaling. They are disabled automatically during validation and inference. Distances and coordinates inside the models are in meters; error metrics in `metrics.json` are reported in centimeters.
 
-The ranging model applies feature-domain Gaussian perturbation and amplitude scaling during training, as described in the manuscript. These augmentations are disabled automatically during validation and inference because they are applied only while the model is in training mode.
+The output directory contains `ranging_best.pt`, `graph_best.pt`, and `metrics.json`. The metrics file records the device, trajectory split, sample counts, test errors, parameter counts, and run configuration.
 
-The output directory contains:
+## Scope of reported runtime
 
-- `ranging_best.pt`: best validation-selected ranging checkpoint.
-- `graph_best.pt`: best validation-selected positioning checkpoint.
-- `metrics.json`: split sizes, test metrics, parameter counts, device, and configuration used for the run.
-
-The network inputs and labels use meters; reported MAE, RMSE, and mean position error in `metrics.json` are converted to centimeters.
-
-## Configuration notes
-
-`config.json` stores the eight LED coordinates and carrier frequencies used in the paper. The carrier frequencies document the acquisition setup; the neural network consumes the aggregate waveform's dual-channel CWT representation and predicts one distance and one uncertainty for each anchor. The IMU and barometer are not inputs to the positioning model.
-
-The parameter counts and the reported edge latency depend on the software stack and hardware. Re-running training can produce small numerical differences due to device-specific kernels and nondeterministic operations.
+The Jetson Nano B01 latency reported in the manuscript was measured on that embedded host. `run.py` is the training/evaluation entry point and does not generate the manuscript's Table 18 device profile. Reproducing that profile requires timing the full preprocessing and inference chain on the same Jetson Nano setup. Runtime and numerical results can vary with hardware, software versions, and device-specific operations.

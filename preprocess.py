@@ -9,6 +9,8 @@ import pywt
 import torch
 
 
+# Default data placement is documented in README.md: ../data/raw/... relative
+# to this project directory. Use --input-dir/--position-dir to override it.
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -32,7 +34,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path(__file__).resolve().parent / "config.json")
     parser.add_argument("--trajectory", type=int, required=True, choices=range(1, 10))
+    # Place CEEMDAN files TrainData1.pth ... TrainData9.pth in this directory.
     parser.add_argument("--input-dir", type=Path, default=ROOT / "data" / "raw" / "train_data")
+    # Place matching Traindata1.txt ... Traindata9.txt files here when positions
+    # are not already included in the corresponding .pth file.
     parser.add_argument("--position-dir", type=Path, default=ROOT / "data" / "raw" / "data_with_position" / "Traindata")
     parser.add_argument("--output-dir", type=Path, default=Path(__file__).resolve().parent / "outputs" / "preprocessed")
     parser.add_argument("--overwrite", action="store_true")

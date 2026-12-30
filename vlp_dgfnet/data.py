@@ -12,6 +12,8 @@ class TrajectoryDataset(Dataset):
         self.parts = []
         self.index = []
         for trajectory in trajectories:
+            # Place processed TrainData{trajectory}.pth files in data_dir;
+            # see the data layout in the project README.
             path = data_dir / f"TrainData{trajectory}.pth"
             if not path.is_file():
                 raise FileNotFoundError(path)
